@@ -6,6 +6,9 @@
 (define-constant err-invalid-university (err u104))
 (define-constant err-certificate-revoked (err u105))
 (define-constant err-invalid-student (err u106))
+(define-constant err-already-endorsed (err u107))
+(define-constant err-endorsement-not-found (err u108))
+(define-constant err-invalid-endorsement (err u109))
 
 (define-map universities
     { university-id: uint }
@@ -50,6 +53,25 @@
         university-id: uint,
     }
     { certificate-ids: (list 20 uint) }
+)
+
+(define-map certificate-endorsements
+    {
+        certificate-id: uint,
+        endorser: principal,
+    }
+    {
+        organization-name: (string-ascii 100),
+        endorser-role: (string-ascii 50),
+        endorsement-comment: (string-ascii 300),
+        endorsement-date: uint,
+        verified: bool,
+    }
+)
+
+(define-map endorsement-counts
+    { certificate-id: uint }
+    { count: uint }
 )
 
 (define-data-var next-university-id uint u1)
@@ -310,4 +332,157 @@
 
 (define-read-only (batch-verify-certificates (certificate-ids (list 10 uint)))
     (map verify-certificate certificate-ids)
+)
+
+;; Certificate Endorsement Feature
+
+(define-public (endorse-certificate
+        (certificate-id uint)
+        (organization-name (string-ascii 100))
+        (endorser-role (string-ascii 50))
+        (endorsement-comment (string-ascii 300))
+    )
+    (let (
+            (certificate-data (unwrap! (map-get? certificates { certificate-id: certificate-id })
+                err-not-found
+            ))
+            (university-data (unwrap!
+                (map-get? universities { university-id: (get university-id certificate-data) })
+                err-invalid-university
+            ))
+        )
+        ;; Validate endorsement conditions
+        (asserts! (not (get is-revoked certificate-data)) err-certificate-revoked)
+        (asserts! (get is-active university-data) err-invalid-university)
+        (asserts!
+            (is-none (map-get? certificate-endorsements {
+                certificate-id: certificate-id,
+                endorser: tx-sender,
+            }))
+            err-already-endorsed
+        )
+        
+        ;; Add endorsement
+        (map-set certificate-endorsements {
+            certificate-id: certificate-id,
+            endorser: tx-sender,
+        } {
+            organization-name: organization-name,
+            endorser-role: endorser-role,
+            endorsement-comment: endorsement-comment,
+            endorsement-date: stacks-block-height,
+            verified: false,
+        })
+        
+        ;; Update endorsement count
+        (let ((current-count (default-to u0
+                (get count (map-get? endorsement-counts { certificate-id: certificate-id }))
+            )))
+            (map-set endorsement-counts { certificate-id: certificate-id } {
+                count: (+ current-count u1),
+            })
+        )
+        
+        (ok true)
+    )
+)
+
+(define-public (verify-endorsement
+        (certificate-id uint)
+        (endorser principal)
+    )
+    (let (
+            (certificate-data (unwrap! (map-get? certificates { certificate-id: certificate-id })
+                err-not-found
+            ))
+            (university-data (unwrap!
+                (map-get? universities { university-id: (get university-id certificate-data) })
+                err-invalid-university
+            ))
+            (endorsement-data (unwrap!
+                (map-get? certificate-endorsements {
+                    certificate-id: certificate-id,
+                    endorser: endorser,
+                })
+                err-endorsement-not-found
+            ))
+        )
+        ;; Only university admin can verify endorsements
+        (asserts! (is-eq tx-sender (get admin university-data)) err-unauthorized)
+        
+        ;; Mark endorsement as verified
+        (map-set certificate-endorsements {
+            certificate-id: certificate-id,
+            endorser: endorser,
+        } (merge endorsement-data { verified: true }))
+        
+        (ok true)
+    )
+)
+
+(define-public (remove-endorsement
+        (certificate-id uint)
+        (endorser principal)
+    )
+    (let (
+            (certificate-data (unwrap! (map-get? certificates { certificate-id: certificate-id })
+                err-not-found
+            ))
+            (endorsement-data (unwrap!
+                (map-get? certificate-endorsements {
+                    certificate-id: certificate-id,
+                    endorser: endorser,
+                })
+                err-endorsement-not-found
+            ))
+        )
+        ;; Only the endorser can remove their endorsement
+        (asserts! (is-eq tx-sender endorser) err-unauthorized)
+        
+        ;; Remove endorsement
+        (map-delete certificate-endorsements {
+            certificate-id: certificate-id,
+            endorser: endorser,
+        })
+        
+        ;; Update endorsement count
+        (let ((current-count (default-to u0
+                (get count (map-get? endorsement-counts { certificate-id: certificate-id }))
+            )))
+            (map-set endorsement-counts { certificate-id: certificate-id } {
+                count: (if (> current-count u0) (- current-count u1) u0),
+            })
+        )
+        
+        (ok true)
+    )
+)
+
+(define-read-only (get-endorsement
+        (certificate-id uint)
+        (endorser principal)
+    )
+    (map-get? certificate-endorsements {
+        certificate-id: certificate-id,
+        endorser: endorser,
+    })
+)
+
+(define-read-only (get-endorsement-count (certificate-id uint))
+    (default-to u0
+        (get count (map-get? endorsement-counts { certificate-id: certificate-id }))
+    )
+)
+
+(define-read-only (is-endorsement-verified
+        (certificate-id uint)
+        (endorser principal)
+    )
+    (match (map-get? certificate-endorsements {
+        certificate-id: certificate-id,
+        endorser: endorser,
+    })
+        endorsement-data (some (get verified endorsement-data))
+        (some false)
+    )
 )
