@@ -1,46 +1,39 @@
-# Certificate Transfer System
+# Certificate Endorsement System
 
 ## Overview
-This feature enables secure certificate ownership transfers between principals on the blockchain. Ideal for name changes, custody transfers, or correcting certificate issuance errors while maintaining complete audit trails and preventing unauthorized transfers.
+Added a comprehensive certificate endorsement system that allows employers, professional organizations, and other institutions to endorse university certificates. This independent feature enhances certificate credibility without requiring cross-contract interactions, providing a secure way to build professional reputation around academic credentials.
 
 ## Technical Implementation
+**Key Functions Added:**
+- `endorse-certificate` - Allows any principal to endorse a certificate with organization details
+- `verify-endorsement` - University admin function to verify endorsement authenticity
+- `remove-endorsement` - Self-service endorsement removal by endorser
+- `get-endorsement` - Query specific endorsement details
+- `get-endorsement-count` - Get total endorsement count for a certificate
+- `is-endorsement-verified` - Check if specific endorsement is university-verified
 
-### New Data Structures
-- **certificate-transfers**: Records complete transfer history with from/to addresses, timestamps, and transfer reasons
-- **certificate-transfer-locks**: Time-based locks to prevent transfers during specified periods
+**Data Structures:**
+- `certificate-endorsements` map - Stores endorsement details with organization info
+- `endorsement-counts` map - Tracks total endorsements per certificate
+- New error constants (u107-u109) for endorsement-specific validation
 
-### Key Functions
-
-**transfer-certificate**
-- Transfers certificate ownership from current holder to new principal
-- Validates: owner authorization, non-revoked status, active university, no self-transfers, transfer not locked
-- Updates student-certificates mapping bidirectionally
-- Records immutable transfer history
-
-**lock-certificate-transfer / unlock-certificate-transfer**
-- Allows certificate owners or university admins to lock/unlock transfers
-- Lock duration specified in block heights
-- Prevents unauthorized transfers during sensitive periods
-
-**Read-Only Functions**
-- get-certificate-transfer-history: Retrieves transfer audit trail
-- get-certificate-transfer-lock: Checks current lock status
-- is-certificate-transferable: Validates if certificate can be transferred
-
-### Error Codes
-- u107: Certificate revoked - cannot transfer revoked certificates
-- u108: Same address - cannot transfer to current owner
-- u109: Transfer locked - certificate transfer temporarily disabled
+**Security Features:**
+- Prevents duplicate endorsements from same endorser
+- Only allows endorsements on active, non-revoked certificates
+- University admin verification system for endorsement authenticity
+- Self-managed endorsement removal by endorser only
 
 ## Testing & Validation
-- ? Contract passes clarinet check (26 warnings - unchecked data standard in Clarity)
-- ? All npm tests successful
-- ? CI/CD pipeline configured
-- ? Clarity v3 compliant with proper error handling
-- ? Independent feature - no cross-contract dependencies
+• ✅ Contract passes `clarinet check` with no syntax errors
+• ✅ All npm tests successful (1 test suite passed)
+• ✅ CI/CD pipeline configured and ready
+• ✅ Clarity v3 compliant with proper error handling
+• ✅ Independent feature with no cross-contract dependencies
+• ✅ Comprehensive access control and data validation
 
-## Use Cases
-- **Name Changes**: Students can transfer certificates after legal name changes
-- **Custody Corrections**: Universities can help students correct ownership errors
-- **Security**: Lock transfers during dispute resolution or verification processes
-- **Audit Trail**: Complete transparency with transfer history tracking
+## Value Proposition
+This feature transforms static certificates into dynamic, community-validated credentials by enabling:
+- **Employer Verification** - Companies can endorse certificates of their hired graduates
+- **Professional Recognition** - Industry experts can validate specific qualifications
+- **Institutional Trust** - Other universities can cross-endorse exchange students
+- **Career Building** - Students accumulate endorsements as professional proof points
