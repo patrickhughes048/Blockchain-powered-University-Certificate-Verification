@@ -64,4 +64,9 @@ plan:
             emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
             path: contracts/Blockchain-powered-University-Certificate-Verification.clar
             clarity-version: 3
+        - emulated-contract-publish:
+            contract-name: proof-of-existence
+            emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+            path: contracts/proof-of-existence.clar
+            clarity-version: 3
       epoch: "3.1"

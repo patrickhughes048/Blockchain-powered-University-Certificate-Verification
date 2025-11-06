@@ -327,20 +327,23 @@
         total-issued: uint,
         total-revoked: uint,
         last-issued: uint,
-        degrees-count: (list 10 { degree: (string-ascii 100), count: uint })
+        degrees-count: (list 10 {
+            degree: (string-ascii 100),
+            count: uint,
+        }),
     }
 )
 
 (define-map monthly-analytics
-    { 
+    {
         university-id: uint,
         year: uint,
-        month: uint
+        month: uint,
     }
     {
         certificates-issued: uint,
         certificates-revoked: uint,
-        unique-degrees: uint
+        unique-degrees: uint,
     }
 )
 
@@ -352,55 +355,55 @@
 ;; Analytics functions
 (define-read-only (get-university-analytics (university-id uint))
     (let (
-        (university-data (unwrap! (map-get? universities { university-id: university-id })
-            err-not-found))
-        (stats-data (default-to 
-            {
+            (university-data (unwrap! (map-get? universities { university-id: university-id })
+                err-not-found
+            ))
+            (stats-data (default-to {
                 total-issued: u0,
                 total-revoked: u0,
                 last-issued: u0,
-                degrees-count: (list)
+                degrees-count: (list),
             }
-            (map-get? university-stats { university-id: university-id })
-        ))
-    )
+                (map-get? university-stats { university-id: university-id })
+            ))
+        )
         (ok {
             university-name: (get name university-data),
             university-active: (get is-active university-data),
             total-certificates-issued: (get total-issued stats-data),
             total-certificates-revoked: (get total-revoked stats-data),
             last-certificate-issued: (get last-issued stats-data),
-            popular-degrees: (get degrees-count stats-data)
+            popular-degrees: (get degrees-count stats-data),
         })
     )
 )
 
-(define-read-only (get-monthly-report 
+(define-read-only (get-monthly-report
         (university-id uint)
         (year uint)
         (month uint)
     )
-    (let (
-        (monthly-data (default-to
-            {
-                certificates-issued: u0,
-                certificates-revoked: u0,
-                unique-degrees: u0
-            }
+    (let ((monthly-data (default-to {
+            certificates-issued: u0,
+            certificates-revoked: u0,
+            unique-degrees: u0,
+        }
             (map-get? monthly-analytics {
                 university-id: university-id,
                 year: year,
-                month: month
+                month: month,
             })
-        ))
-    )
+        )))
         (asserts! (and (>= month u1) (<= month u12)) err-invalid-date-range)
         (asserts! (>= year u2020) err-invalid-date-range)
         (ok {
-            period: { year: year, month: month },
+            period: {
+                year: year,
+                month: month,
+            },
             issued-count: (get certificates-issued monthly-data),
             revoked-count: (get certificates-revoked monthly-data),
-            unique-degree-types: (get unique-degrees monthly-data)
+            unique-degree-types: (get unique-degrees monthly-data),
         })
     )
 )
@@ -409,20 +412,17 @@
     (ok {
         total-universities: (- (var-get next-university-id) u1),
         total-certificates: (- (var-get next-certificate-id) u1),
-        contract-deployment: stacks-block-height
+        contract-deployment: stacks-block-height,
     })
 )
 
 (define-read-only (get-degree-popularity (degree (string-ascii 100)))
-    (let (
-        (degree-data (default-to
-            { total-issued: u0 }
+    (let ((degree-data (default-to { total-issued: u0 }
             (map-get? degree-popularity { degree: degree })
-        ))
-    )
+        )))
         (ok {
             degree-name: degree,
-            total-certificates: (get total-issued degree-data)
+            total-certificates: (get total-issued degree-data),
         })
     )
 )
@@ -430,19 +430,15 @@
 ;; Certificate verification with analytics tracking
 (define-read-only (verify-certificate-with-analytics (certificate-id uint))
     (let (
-        (cert-result (get-certificate certificate-id))
-        (verification-time stacks-block-height)
-    )
+            (cert-result (get-certificate certificate-id))
+            (verification-time stacks-block-height)
+        )
         (match cert-result
-            certificate-data
-            (match (get-university (get university-id certificate-data))
-                university-data
-                (let (
-                    (is-valid (and
+            certificate-data (match (get-university (get university-id certificate-data))
+                university-data (let ((is-valid (and
                         (not (get is-revoked certificate-data))
                         (get is-active university-data)
-                    ))
-                )
+                    )))
                     (ok {
                         valid: is-valid,
                         student-name: (get student-name certificate-data),
@@ -450,7 +446,7 @@
                         university-name: (get name university-data),
                         issued-date: (get issued-at certificate-data),
                         graduation-date: (get graduation-date certificate-data),
-                        verification-timestamp: verification-time
+                        verification-timestamp: verification-time,
                     })
                 )
                 (ok {
@@ -460,7 +456,7 @@
                     university-name: "Unknown",
                     issued-date: u0,
                     graduation-date: u0,
-                    verification-timestamp: verification-time
+                    verification-timestamp: verification-time,
                 })
             )
             (ok {
@@ -470,7 +466,7 @@
                 university-name: "Unknown",
                 issued-date: u0,
                 graduation-date: u0,
-                verification-timestamp: verification-time
+                verification-timestamp: verification-time,
             })
         )
     )
@@ -478,39 +474,33 @@
 
 ;; Batch analytics for multiple universities
 (define-read-only (get-multi-university-summary (university-ids (list 5 uint)))
-    (let (
-        (results (map get-university-quick-stats university-ids))
-    )
+    (let ((results (map get-university-quick-stats university-ids)))
         (ok results)
     )
 )
 
 (define-private (get-university-quick-stats (university-id uint))
     (match (map-get? universities { university-id: university-id })
-        university-data
-        (let (
-            (stats (default-to
-                {
-                    total-issued: u0,
-                    total-revoked: u0,
-                    last-issued: u0,
-                    degrees-count: (list)
-                }
+        university-data (let ((stats (default-to {
+                total-issued: u0,
+                total-revoked: u0,
+                last-issued: u0,
+                degrees-count: (list),
+            }
                 (map-get? university-stats { university-id: university-id })
-            ))
-        )
+            )))
             {
                 id: university-id,
                 name: (get name university-data),
                 active: (get is-active university-data),
-                certificates: (get total-issued stats)
+                certificates: (get total-issued stats),
             }
         )
         {
             id: university-id,
             name: "Unknown",
             active: false,
-            certificates: u0
+            certificates: u0,
         }
     )
 )
@@ -521,21 +511,20 @@
         (university-id uint)
     )
     (let (
-        (student-certs (default-to 
-            { certificate-ids: (list) }
-            (map-get? student-certificates {
-                student: student,
-                university-id: university-id
-            })
-        ))
-        (cert-ids (get certificate-ids student-certs))
-    )
+            (student-certs (default-to { certificate-ids: (list) }
+                (map-get? student-certificates {
+                    student: student,
+                    university-id: university-id,
+                })
+            ))
+            (cert-ids (get certificate-ids student-certs))
+        )
         (ok {
             student-address: student,
             university-id: university-id,
             total-certificates: (len cert-ids),
             certificate-ids: cert-ids,
-            summary-generated: stacks-block-height
+            summary-generated: stacks-block-height,
         })
     )
 )
